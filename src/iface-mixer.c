@@ -675,7 +675,7 @@ char *get_output_group(
   int              *pos,
   int              *knob
 ) {
-  if (!card->name || strncmp(card->name, "Red ", 4) ||
+  if (!alsa_card_is_red(card) ||
       !get_device_port_name(card, PC_HW, HW_TYPE_ANALOGUE, 1, 0))
     return NULL;
 
@@ -741,7 +741,7 @@ static void output_header_build(struct output_header *h) {
 
   char **groups = g_new0(char *, h->count);
   char **labels = g_new0(char *, h->count);
-  int named = h->card->name && strncmp(h->card->name, "Red ", 4) == 0 &&
+  int named = alsa_card_is_red(h->card) &&
               get_device_port_name(h->card, PC_HW, HW_TYPE_ANALOGUE, 1, 0);
 
   for (int i = 0; named && i < h->count; i++) {

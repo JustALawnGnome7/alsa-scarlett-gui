@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 #include "alsa.h"
@@ -478,6 +479,7 @@ struct device_port_names {
   int          is_snk;
   const char **names;
   const char  *card_name; // non-USB cards (pid 0): ALSA card name
+  uint32_t     fcp_id;    // snd-clarett cards: FCP_ID(family, model)
 };
 
 // Stereo pair names (indexed by pair number: 0 = ports 1-2, 1 = ports 3-4, etc.)
@@ -697,6 +699,7 @@ struct device_pair_names {
   int          is_snk;
   const char **names;
   const char  *card_name; // non-USB cards (pid 0): ALSA card name
+  uint32_t     fcp_id;    // snd-clarett cards: FCP_ID(family, model)
 };
 
 static const struct device_pair_names device_pair_names[] = {
@@ -811,26 +814,26 @@ static const struct device_pair_names device_pair_names[] = {
 
   // Thunderbolt Clarett (snd-clarett): not USB, so keyed by card name.
   // Same analogue I/O as the USB models of the same name.
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, analogue_src_pairs_inst_12, "Clarett 2Pre" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, clarett_2pre_analogue_snk_pairs, "Clarett 2Pre" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, analogue_src_pairs_inst_12_mic_34_line_5678, "Clarett 4Pre" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, clarett_4pre_analogue_snk_pairs, "Clarett 4Pre" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, analogue_src_pairs_inst_12_mic_345678, "Clarett 8Pre" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, clarett_8pre_analogue_snk_pairs, "Clarett 8Pre" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, analogue_src_pairs_inst_12_mic_345678, "Clarett 8PreX" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, clarett_8pre_analogue_snk_pairs, "Clarett 8PreX" },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, analogue_src_pairs_inst_12, "Clarett 2Pre", FCP_ID(1, 4) },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, clarett_2pre_analogue_snk_pairs, "Clarett 2Pre", FCP_ID(1, 4) },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, analogue_src_pairs_inst_12_mic_34_line_5678, "Clarett 4Pre", FCP_ID(1, 3) },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, clarett_4pre_analogue_snk_pairs, "Clarett 4Pre", FCP_ID(1, 3) },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, analogue_src_pairs_inst_12_mic_345678, "Clarett 8Pre", FCP_ID(1, 1) },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, clarett_8pre_analogue_snk_pairs, "Clarett 8Pre", FCP_ID(1, 1) },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, analogue_src_pairs_inst_12_mic_345678, "Clarett 8PreX", FCP_ID(1, 2) },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, clarett_8pre_analogue_snk_pairs, "Clarett 8PreX", FCP_ID(1, 2) },
 
   // Red 8Line (snd-clarett, Thunderbolt)
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, analogue_src_pairs_inst_12_line_345678, "Red 8Line" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, red_8line_analogue_snk_pairs, "Red 8Line" },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, analogue_src_pairs_inst_12_line_345678, "Red 8Line", FCP_ID(2, 6) },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, red_8line_analogue_snk_pairs, "Red 8Line", FCP_ID(2, 6) },
 
   // Red 16Line, 4Pre and 8Pre (snd-clarett, Thunderbolt)
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, red_16line_analogue_src_pairs, "Red 16Line" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, red_16line_analogue_snk_pairs, "Red 16Line" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, analogue_src_pairs_inst_12_mic_34_line_5678, "Red 4Pre" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, red_4pre_analogue_snk_pairs, "Red 4Pre" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, red_8pre_analogue_src_pairs, "Red 8Pre" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, red_8pre_analogue_snk_pairs, "Red 8Pre" },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, red_16line_analogue_src_pairs, "Red 16Line", 0 },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, red_16line_analogue_snk_pairs, "Red 16Line", 0 },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, analogue_src_pairs_inst_12_mic_34_line_5678, "Red 4Pre", 0 },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, red_4pre_analogue_snk_pairs, "Red 4Pre", 0 },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, red_8pre_analogue_src_pairs, "Red 8Pre", 0 },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, red_8pre_analogue_snk_pairs, "Red 8Pre", 0 },
 
   { 0 }
 };
@@ -950,39 +953,46 @@ static const struct device_port_names device_port_names[] = {
 
   // Thunderbolt Clarett (snd-clarett): not USB, so keyed by card name.
   // Same analogue I/O as the USB models of the same name.
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, clarett_2pre_analogue_src, "Clarett 2Pre" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, clarett_2pre_analogue_snk, "Clarett 2Pre" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, clarett_4pre_analogue_src, "Clarett 4Pre" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, clarett_4pre_analogue_snk, "Clarett 4Pre" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, clarett_8pre_analogue_src, "Clarett 8Pre" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, clarett_8pre_analogue_snk, "Clarett 8Pre" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, clarett_8pre_analogue_src, "Clarett 8PreX" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, clarett_8pre_analogue_snk, "Clarett 8PreX" },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, clarett_2pre_analogue_src, "Clarett 2Pre", FCP_ID(1, 4) },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, clarett_2pre_analogue_snk, "Clarett 2Pre", FCP_ID(1, 4) },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, clarett_4pre_analogue_src, "Clarett 4Pre", FCP_ID(1, 3) },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, clarett_4pre_analogue_snk, "Clarett 4Pre", FCP_ID(1, 3) },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, clarett_8pre_analogue_src, "Clarett 8Pre", FCP_ID(1, 1) },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, clarett_8pre_analogue_snk, "Clarett 8Pre", FCP_ID(1, 1) },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, clarett_8pre_analogue_src, "Clarett 8PreX", FCP_ID(1, 2) },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, clarett_8pre_analogue_snk, "Clarett 8PreX", FCP_ID(1, 2) },
 
   // Red 8Line (snd-clarett, Thunderbolt). Needs fcp-server's red-8line map
   // to list the analogue ports in channel order, which it does.
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, red_8line_analogue_src, "Red 8Line" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, red_8line_analogue_snk, "Red 8Line" },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, red_8line_analogue_src, "Red 8Line", FCP_ID(2, 6) },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, red_8line_analogue_snk, "Red 8Line", FCP_ID(2, 6) },
 
   // Red 16Line, 4Pre and 8Pre (snd-clarett, Thunderbolt); same requirement
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, red_16line_analogue_src, "Red 16Line" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, red_16line_analogue_snk, "Red 16Line" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, red_4pre_analogue_src, "Red 4Pre" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, red_4pre_analogue_snk, "Red 4Pre" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, red_8pre_analogue_src, "Red 8Pre" },
-  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, red_8pre_analogue_snk, "Red 8Pre" },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, red_16line_analogue_src, "Red 16Line", 0 },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, red_16line_analogue_snk, "Red 16Line", 0 },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, red_4pre_analogue_src, "Red 4Pre", 0 },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, red_4pre_analogue_snk, "Red 4Pre", 0 },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 0, red_8pre_analogue_src, "Red 8Pre", 0 },
+  { 0, PC_HW, HW_TYPE_ANALOGUE, 1, red_8pre_analogue_snk, "Red 8Pre", 0 },
 
   { 0 }
 };
 
-// does a table entry apply to this card? USB cards match by PID;
-// others (the Thunderbolt Clarett, or a simulated card named after
-// one) have PID 0 and match by ALSA card name
+// does a table entry apply to this card? USB cards match by PID.
+// snd-clarett cards (Thunderbolt Clarett and Red) match by the model ID
+// the unit reports (fcp_id); by ALSA card name only when the card has no
+// model ID (a simulated card named after a model, an older driver) or
+// the entry has none (a model whose ID has not been read from a unit)
 static int entry_matches_card(
   int               pid,
   const char       *card_name,
+  uint32_t          fcp_id,
   struct alsa_card *card
 ) {
+  uint32_t card_id = FCP_ID(card->fcp_family, card->fcp_model);
+
+  if (fcp_id && card_id)
+    return fcp_id == card_id;
   if (card_name)
     return !card->pid && card->name && strcmp(card->name, card_name) == 0;
 
@@ -999,7 +1009,7 @@ const char *get_device_port_name(
   for (int i = 0; device_port_names[i].names; i++) {
     const struct device_port_names *entry = &device_port_names[i];
 
-    if (!entry_matches_card(entry->pid, entry->card_name, card))
+    if (!entry_matches_card(entry->pid, entry->card_name, entry->fcp_id, card))
       continue;
     if (entry->port_category != port_category)
       continue;
@@ -1031,7 +1041,7 @@ const char *get_device_pair_name(
   for (int i = 0; device_pair_names[i].names; i++) {
     const struct device_pair_names *entry = &device_pair_names[i];
 
-    if (!entry_matches_card(entry->pid, entry->card_name, card))
+    if (!entry_matches_card(entry->pid, entry->card_name, entry->fcp_id, card))
       continue;
     if (entry->port_category != port_category)
       continue;

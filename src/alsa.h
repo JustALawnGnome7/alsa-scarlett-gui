@@ -276,6 +276,14 @@ struct alsa_elem {
   guint pending_idle;
 };
 
+// a snd-clarett model ID as one number, for tables keyed on it
+#define FCP_ID(family, model) (((uint32_t)(family) << 16) | (uint32_t)(model))
+#define FCP_FAMILY_RED 2
+
+// whether a card is a Red (by its model ID, else by its card name)
+struct alsa_card;
+int alsa_card_is_red(struct alsa_card *card);
+
 struct alsa_card {
   int                 num;
   char               *device;
@@ -290,6 +298,12 @@ struct alsa_card {
   // driven by snd-clarett (Thunderbolt Clarett and Red): driver name
   // "Clarett"
   int                 is_snd_clarett;
+
+  // snd-clarett: the model ID the unit reports, from the card's
+  // "FCP<family>:<model>" component (family 1 = Clarett, 2 = Red); 0 if
+  // the card has none
+  int                 fcp_family;
+  int                 fcp_model;
 
   char               *name;
   int                 driver_type;

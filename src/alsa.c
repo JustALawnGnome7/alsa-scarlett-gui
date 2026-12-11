@@ -1761,6 +1761,11 @@ static void alsa_get_clarett_key(struct alsa_card *card) {
     card->serial_is_model_only = 1;
   }
 
+  if (fcp_id && sscanf(fcp_id, "%4x:%4x", &family, &model) == 2) {
+    card->fcp_family = family;
+    card->fcp_model = model;
+  }
+
   if (card->serial && slug && strcmp(card->serial, slug) != 0)
     optional_state_adopt(slug, card->serial);
 
@@ -1797,6 +1802,12 @@ static void alsa_get_usbid(struct alsa_card *card) {
   }
 
   card->pid = pid;
+}
+
+int alsa_card_is_red(struct alsa_card *card) {
+  if (card->fcp_family)
+    return card->fcp_family == FCP_FAMILY_RED;
+  return card->name && strncmp(card->name, "Red ", 4) == 0;
 }
 
 // Read the USB serial number via sysfs.
