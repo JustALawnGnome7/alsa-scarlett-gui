@@ -3,6 +3,8 @@
 
 #include <glib.h>
 #include <glib/gstdio.h>
+#include <stdio.h>
+#include <string.h>
 
 #include "optional-state.h"
 
@@ -270,4 +272,61 @@ int optional_state_save(
   );
 
   return 0;
+}
+
+// Copy the saved state, initial config and presets kept under one key
+// to another, skipping any file the new key already has. Used when a
+// device's key changes (a Thunderbolt unit keyed on its model slug
+// until its driver offered the unit's own serial); copying rather than
+// renaming lets a second unit of the same model adopt them too.
+void optional_state_adopt(const char *from, const char *to) {
+  char *config_dir = get_config_dir();
+  GDir *dir = g_dir_open(config_dir, 0, NULL);
+  const char *name;
+
+  if (!dir) {
+    g_free(config_dir);
+    return;
+  }
+
+  char *state = g_strdup_printf("%s.conf", from);
+  char *init = g_strdup_printf(".%s-init.conf", from);
+  char *preset = g_strdup_printf("%s-", from);
+
+  while ((name = g_dir_read_name(dir)) != NULL) {
+    char *dest = NULL;
+
+    if (!strcmp(name, state))
+      dest = g_strdup_printf("%s.conf", to);
+    else if (!strcmp(name, init))
+      dest = g_strdup_printf(".%s-init.conf", to);
+    else if (g_str_has_prefix(name, preset) &&
+             g_str_has_suffix(name, ".conf"))
+      dest = g_strdup_printf("%s-%s", to, name + strlen(preset));
+
+    if (!dest)
+      continue;
+
+    char *src_path = g_build_filename(config_dir, name, NULL);
+    char *dest_path = g_build_filename(config_dir, dest, NULL);
+    char *contents;
+    gsize len;
+
+    if (!g_file_test(dest_path, G_FILE_TEST_EXISTS) &&
+        g_file_get_contents(src_path, &contents, &len, NULL)) {
+      if (g_file_set_contents(dest_path, contents, len, NULL))
+        fprintf(stderr, "adopted %s as %s\n", name, dest);
+      g_free(contents);
+    }
+
+    g_free(src_path);
+    g_free(dest_path);
+    g_free(dest);
+  }
+
+  g_dir_close(dir);
+  g_free(state);
+  g_free(init);
+  g_free(preset);
+  g_free(config_dir);
 }

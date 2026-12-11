@@ -29,3 +29,7 @@ int optional_state_save(
 // Remove the state file for a given serial
 // Returns 0 on success, -1 on error
 int optional_state_remove(const char *serial);
+
+// Copy the state, initial config and presets saved under one key to
+// another, keeping any file the new key already has
+void optional_state_adopt(const char *from, const char *to);

@@ -5,6 +5,7 @@
 #include <alsa/sound/uapi/tlv.h>
 
 #include "alsa.h"
+#include "optional-state.h"
 #include "scarlett2.h"
 #include "scarlett2-firmware.h"
 #include "scarlett4-firmware.h"
@@ -1674,15 +1675,12 @@ static void alsa_subscribe(struct alsa_card *card) {
   snd_ctl_poll_descriptors(card->handle, &card->pfd, 1);
 }
 
-// Read the model slug the Thunderbolt Clarett driver publishes in the
-// card's components string as "Clarett:<slug>", e.g. "Clarett:clarett-2pre"
-// (snd-usb-audio publishes "USB<vid>:<pid>" there the same way).
-//
-// The whole Thunderbolt Clarett line shares one PCI ID, so the model is
-// only identifiable from this component; fcp-server keys its device maps
-// on the same string.
-static char *alsa_get_clarett_slug(struct alsa_card *card) {
-  static const char prefix[] = "Clarett:";
+// The value of the first token in the card's components string that
+// starts with prefix, malloc'd, or NULL. snd-usb-audio publishes
+// "USB<vid>:<pid>" there; snd-clarett (Thunderbolt Clarett and Red)
+// publishes "Clarett:<slug>" and "FCP<family>:<model>".
+static char *alsa_get_component(struct alsa_card *card, const char *prefix) {
+  size_t plen = strlen(prefix);
   snd_ctl_card_info_t *info;
 
   snd_ctl_card_info_alloca(&info);
@@ -1695,15 +1693,79 @@ static char *alsa_get_clarett_slug(struct alsa_card *card) {
   while (*p) {
     size_t len = strcspn(p, " ");
 
-    if (len > sizeof(prefix) - 1 &&
-        strncmp(p, prefix, sizeof(prefix) - 1) == 0)
-      return strndup(p + sizeof(prefix) - 1, len - (sizeof(prefix) - 1));
+    if (len > plen && strncmp(p, prefix, plen) == 0)
+      return strndup(p + plen, len - plen);
 
     p += len;
     p += strspn(p, " ");
   }
 
   return NULL;
+}
+
+// Whether the card is driven by snd-clarett (driver name "Clarett")
+static int alsa_is_snd_clarett(struct alsa_card *card) {
+  snd_ctl_card_info_t *info;
+
+  snd_ctl_card_info_alloca(&info);
+  if (snd_ctl_card_info(card->handle, info) < 0)
+    return 0;
+  return strcmp(snd_ctl_card_info_get_driver(info), "Clarett") == 0;
+}
+
+// Read one whitespace-free word from a sysfs file into a malloc'd
+// string, or return NULL.
+static char *read_sysfs_word(const char *path) {
+  char word[40];
+  FILE *f = fopen(path, "r");
+
+  if (!f)
+    return NULL;
+
+  int result = fscanf(f, "%39s", word);
+  fclose(f);
+
+  return result == 1 ? strdup(word) : NULL;
+}
+
+// The saved-state key of a snd-clarett card. The driver exposes the
+// unit's serial number as its PCI device's "serial" file, so a unit
+// keeps its own state, as a USB device does. Without it (an older
+// driver, or the flash read failed) the key falls back to the model:
+// its FCP model ID ("fcp-0002-0006"), else the driver's model slug.
+// State saved under the slug, which older versions keyed every unit of
+// a model on, is adopted the first time a unit is seen under its own
+// key.
+static void alsa_get_clarett_key(struct alsa_card *card) {
+  char path[128];
+  char *slug = alsa_get_component(card, "Clarett:");
+  char *fcp_id = alsa_get_component(card, "FCP");
+  unsigned int family, model;
+
+  card->is_snd_clarett = 1;
+
+  snprintf(
+    path, sizeof(path),
+    "/sys/class/sound/controlC%d/device/device/serial",
+    card->num
+  );
+  card->serial = read_sysfs_word(path);
+
+  if (card->serial) {
+    card->serial_is_model_only = 0;
+  } else if (fcp_id && sscanf(fcp_id, "%4x:%4x", &family, &model) == 2) {
+    card->serial = g_strdup_printf("fcp-%04x-%04x", family, model);
+    card->serial_is_model_only = 1;
+  } else if (slug) {
+    card->serial = strdup(slug);
+    card->serial_is_model_only = 1;
+  }
+
+  if (card->serial && slug && strcmp(card->serial, slug) != 0)
+    optional_state_adopt(slug, card->serial);
+
+  free(slug);
+  free(fcp_id);
 }
 
 static void alsa_get_usbid(struct alsa_card *card) {
@@ -1743,42 +1805,25 @@ static void alsa_get_usbid(struct alsa_card *card) {
 // that is the USB device which has the serial file.
 //
 // card->serial is the key for per-device saved state (presets, custom
-// names, window layout), so a non-USB card needs something in its
-// place. The Thunderbolt Clarett has no usable unit identity to offer:
-// its serial-number registers read a fixed placeholder on every unit
-// of every model. Its model slug is therefore the most specific stable
-// key available, and state is shared between two units of the same
-// model.
+// names, window layout). A snd-clarett card is a PCI device and has its
+// own key (alsa_get_clarett_key()).
 static void alsa_get_serial_number(struct alsa_card *card) {
   char path[128];
+
+  if (alsa_is_snd_clarett(card)) {
+    alsa_get_clarett_key(card);
+    return;
+  }
+
   snprintf(
     path, sizeof(path),
     "/sys/class/sound/controlC%d/device/device/../serial",
     card->num
   );
 
-  FILE *f = fopen(path, "r");
-  if (!f) {
-    card->serial = alsa_get_clarett_slug(card);
-    card->serial_is_model_only = !!card->serial;
-    card->is_snd_clarett = !!card->serial;
-    if (!card->serial)
-      fprintf(
-        stderr, "can't open %s: %s\n", path, strerror(errno)
-      );
-    return;
-  }
-
-  char serial[40];
-  int result = fscanf(f, "%39s", serial);
-  fclose(f);
-
-  if (result != 1) {
-    fprintf(stderr, "can't read %s\n", path);
-    return;
-  }
-
-  card->serial = strdup(serial);
+  card->serial = read_sysfs_word(path);
+  if (!card->serial)
+    fprintf(stderr, "can't read %s: %s\n", path, strerror(errno));
 }
 
 // return true if the Firmware Version control exists and is writable

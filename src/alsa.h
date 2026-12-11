@@ -282,13 +282,13 @@ struct alsa_card {
   uint32_t            pid;
   char               *serial;
 
-  // serial identifies the model but not the individual unit (a device
-  // with no per-unit serial to report); it still keys saved state, but
-  // isn't worth showing in window titles
+  // serial identifies the model but not the individual unit (a
+  // snd-clarett unit whose serial could not be read); it still keys
+  // saved state, but isn't worth showing in window titles
   int                 serial_is_model_only;
 
-  // driven by snd-clarett (Thunderbolt Clarett and Red): the card names
-  // its model in a "Clarett:<slug>" component
+  // driven by snd-clarett (Thunderbolt Clarett and Red): driver name
+  // "Clarett"
   int                 is_snd_clarett;
 
   char               *name;
