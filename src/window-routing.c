@@ -25,6 +25,31 @@ static void routing_preset_clear(struct alsa_card *card) {
   }
 }
 
+// Whether a PCM capture sink is one of the device's loopback channels:
+// fcp-server lists their PCM numbers in "Loopback Capture Channels" (a
+// Clarett Thunderbolt's loopback pair sits among the record channels).
+// The presets fill record channels, so they skip these.
+static int is_loopback_snk(struct alsa_card *card, struct alsa_elem *elem) {
+  if (elem->port_category != PC_PCM)
+    return 0;
+
+  struct alsa_elem *lb = get_elem_by_name(
+    card->elems, "Loopback Capture Channels"
+  );
+  if (!lb)
+    return 0;
+
+  long *values = alsa_get_elem_int_values(lb);
+  int found = 0;
+
+  for (int i = 0; values && i < lb->count; i++)
+    if (values[i] == elem->lr_num)
+      found = 1;
+
+  free(values);
+  return found;
+}
+
 static void routing_preset_link(
   struct alsa_card *card,
   int               src_port_category,
@@ -80,6 +105,12 @@ static void routing_preset_link(
 
     if (elem->port_category != snk_port_category)
       break;
+
+    // leave the loopback channels alone
+    if (is_loopback_snk(card, elem)) {
+      snk_idx++;
+      continue;
+    }
 
     // do the assignment
     alsa_set_elem_value(elem, r_src->id);
